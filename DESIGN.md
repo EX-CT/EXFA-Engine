@@ -21,7 +21,7 @@ pub fn apply_local(f: &mut Fit, ei: u16, i: usize, p: bool) {
 |---|---|
 | attributes | dense tables indexed by attribute id: default, flags (stackable / highIsGood / 2-dp rounding), min/max cap attribute, name |
 | types | sorted `TYPE_IDS` + `TypeRec` records. Attribute values are stored as u16 indexes into a pool of unique f64 values (4 141 values), and effects are packed `(effect index << 1) \| default` |
-| effects → code | 5 118 local modifiers become `apply_local` arms. The domain/func/op and the stacking-penalty decision are resolved at build time (the flag is a constant `false` for stackable attributes and the bastion hull-resonance exception) |
+| effects → code | 5 118 local modifiers become `apply_local` arms. The domain/func/op and the stacking-penalty decision are resolved at build time (the flag is a constant `false` for stackable attributes) |
 | projected effects | `apply_projected` arms plus effect metadata (range/falloff/resistance attribute, web/TP/damp/sebo class) |
 | skills folded | 512 published skills. Each skill's outbound modifiers (878) are emitted with the **source value precomputed for levels 0..5** (`SKILL_VALS[slot][lvl]`). A build-time mini-evaluator runs the skill's own Item-domain modifiers. Skills therefore never become items at runtime. Skills with overrides or unpublished skills fall back to generic items. The generator panics if any effect could modify skill attributes, which keeps the fold sound |
 | warfare buffs | `apply_dbuff` is generated from dbuff collections |
@@ -59,19 +59,19 @@ modifier data, the generator and engine reproduce Pyfa's behaviour:
 * **Handler types.** `pyfa_cat` remaps effect categories where Pyfa's handler `type` differs. Entosis and superweapons
   are active. 'offline' handlers apply in every state. Effects without a Pyfa class (`online`, `barrage`, ...) never
   make a module activatable. `PYFA_NO_HANDLER` lists modifier-carrying effects that Pyfa ignores.
-* **Penalty groups.** Op 8 marks penalised PostMul of 8 hand-written effects that Pyfa stacks in the "default" group
+* **Penalty groups.** Op 8 marks penalised PostMul of 7 hand-written effects that Pyfa stacks in the "default" group
   together with PostPercent boosts. `AF_OVERLOAD` + `eval_before` reproduce Pyfa's module-order dependence for
-  overload bonuses. Non-penalised post multipliers are folded into one product (float parity).
+  overload bonuses (rigs and subsystems first). Non-penalised post multipliers are folded into one product (float parity).
 * **Python rounding.** `py_round` gives correctly-rounded, ties-to-even `round(x, n)` for the RAH average, cpu/pg,
   floatUnerr, and the capsim wrap.
 * **Fleet buffs.** Warfare buffs from bursts, booster fits, and weather/AoE-cloud beacons go into one pool, strongest
-  |value| per id. Weather buffs are unpenalised and buffs 79/90/93–99 also reach drones, as in
+  |value| per id. Weather resistance / HP buffs are unpenalised and buffs 79/90/93–99 also reach drones, as in
   `Fit.__runCommandBoosts`.
 * **Doomsday DPS** uses Pyfa's subcycles (`doomsdayDamageDuration / doomsdayDamageCycleTime`).
 * **Projections.** Projected TD/GD/RTC/Standup WD use Pyfa's per-skill item filters. Burst projectors run at full
   strength. NPC TD drones apply inside maxRange only.
 
-#### Pyfa parity quirks (effects suite 2378/2378)
+#### Pyfa parity quirks (effects suite 2459/2459)
 Observed behaviour of Pyfa's handlers (eos/effects.py / fit code, GPL-3.0; no Pyfa code used), reproduced because Pyfa
 is the oracle. Modifier-level quirks live in codegen `pyfa_mod_quirk`, the rest in engine `sp_*` / `apply_buff`.
 None of these is a Pyfa-data vs SDE difference. Pyfa's bundled eve.db was compared with the SDE dataset for all 43

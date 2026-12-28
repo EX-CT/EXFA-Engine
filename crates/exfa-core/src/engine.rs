@@ -640,7 +640,7 @@ impl Fit {
         }
     }
     /// apply one warfare buff like Pyfa's Fit.__runCommandBoosts: the dataset's dbuff modifiers, except for the
-    /// abyssal weather buffs (unpenalised) and the drone scope of buffs 79, 90, 93-99.
+    /// abyssal weather resistance / HP buffs (unpenalised) and the drone scope of buffs 79, 90, 93-99.
     fn apply_buff(&mut self, id: u32, src: Src, s: usize) {
         let ship = self.ship;
         let hull_res = |k: u32| -> &'static [u16] {
@@ -665,9 +665,11 @@ impl Fit {
         if !unpen.is_empty() {
             let drones: Vec<usize> = (0..self.items.len()).filter(|&t| self.items[t].kind == Kind::Drone && self.items[t].req_skills.contains(&SKILL_DRONES)).collect();
             for &attr in unpen {
-                self.push(ship, attr, 6, false, src);
+                // the darkness velocity bonus (98) is penalised like any other maxVelocity boost
+                let pen = id == 98;
+                self.push(ship, attr, 6, pen, src);
                 for &t in &drones {
-                    self.push(t, attr, 6, false, src);
+                    self.push(t, attr, 6, pen, src);
                 }
             }
             return;
@@ -1730,13 +1732,25 @@ impl Fit {
         }
     }
 
-    /// Reactive Armor Hardener adaptation (no modifierInfo in the SDE): simulate cycles against the incoming
+    /// Reactive hardener adaptation, armor and shield (no modifierInfo in the SDE): simulate cycles against the incoming
     /// damage pattern, average the loop, apply as a penalised PreMul (behaviour of Pyfa/eos, via eve-dogma-rs).
     fn apply_rah(&mut self, req: &FitRequest) {
-        let attrs = [a::armorEmDamageResonance, a::armorThermalDamageResonance, a::armorKineticDamageResonance, a::armorExplosiveDamageResonance];
+        self.apply_reactive(
+            req,
+            e::adaptiveArmorHardener,
+            [a::armorEmDamageResonance, a::armorThermalDamageResonance, a::armorKineticDamageResonance, a::armorExplosiveDamageResonance],
+        );
+        self.apply_reactive(
+            req,
+            e::adaptiveShieldHardener,
+            [a::shieldEmDamageResonance, a::shieldThermalDamageResonance, a::shieldKineticDamageResonance, a::shieldExplosiveDamageResonance],
+        );
+    }
+
+    fn apply_reactive(&mut self, req: &FitRequest, effect: u32, attrs: [u16; 4]) {
         let rahs: Vec<usize> = (0..self.items.len())
             .filter(|&i| {
-                self.items[i].kind == Kind::Module && self.items[i].state >= State::Active && self.items[i].has_effect(e::adaptiveArmorHardener)
+                self.items[i].kind == Kind::Module && self.items[i].state >= State::Active && self.items[i].has_effect(effect)
             })
             .collect();
         if rahs.is_empty() {
@@ -1915,6 +1929,8 @@ impl Fit {
         let mut vals: Vec<(i8, bool, f64)> = Vec::new();
         let mut present = 0u16;
         let mut skipped = false;
+        // rigs and subsystems are processed before the other modules, whatever their place in `modules[]`
+        let order = |k: usize| (!matches!(self.items[k].slot, Some(Slot::Rig) | Some(Slot::Subsystem)), k);
         let mut cur = slot.head;
         for _ in 0..slot.n {
             let (m, next) = &self.mods[cur as usize];
@@ -1925,7 +1941,7 @@ impl Fit {
                 _ => None,
             };
             if let Some(si) = src_item {
-                if si > i && self.items[si].kind == Kind::Module && self.items[si].loc == Loc::Ship {
+                if order(si) > order(i) && self.items[si].kind == Kind::Module && self.items[si].loc == Loc::Ship {
                     skipped = true;
                     continue;
                 }

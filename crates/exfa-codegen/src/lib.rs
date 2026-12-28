@@ -15,7 +15,6 @@ use std::io::Read;
 
 const DEFAULT_DATASET: &str = "../../../data/dataset-3569502-r5.json.gz";
 const REQ_SKILL_ATTRS: [u32; 6] = [182, 183, 184, 1285, 1289, 1290];
-const HULL_RESONANCES: [u32; 4] = [113, 111, 109, 110];
 const SKILL_EFFECT: u32 = 132;
 
 fn ident_ok(s: &str) -> bool {
@@ -116,13 +115,12 @@ fn pyfa_cat(name: &str, cat: u32) -> u32 {
 /// shieldCapacityBonus, i.e. Support Fighters gives no fighter shield bonus in Pyfa.
 /// skillNaniteInterfacingRepairTime2 has no Pyfa handler class at all.
 const PYFA_SKILL_NOOP: [&str; 2] = ["skillBonusSupportFightersShield", "skillNaniteInterfacingRepairTime2"];
-const PYFA_DEFAULT_GROUP_MUL: [&str; 8] = [
+const PYFA_DEFAULT_GROUP_MUL: [&str; 7] = [
     "fighterAbilityEvasiveManeuvers",
     "industrialCoreEffect2",
     "modifyMaxVelocityOfShipPassive",
     "moduleBonusIntegratedSensorArray",
     "moduleBonusTriageModule",
-    "scanResolutionMultiplierOnline",
     "shipCapitalAgilityBonus",
     "systemAgility",
 ];
@@ -499,7 +497,6 @@ fn generate() -> String {
     ]
     .into_iter()
     .collect();
-    let bastion = eid("moduleBonusBastionModule");
     out.push_str("/// Apply effect `ei` (dense index) of item `i`. `p` = source is not exempt from stacking penalties.\n");
     out.push_str("#[allow(unused_variables, clippy::all)]\npub fn apply_local(f: &mut Fit, ei: u16, i: usize, p: bool) {\n    match ei {\n");
     let mut n_local_mods = 0usize;
@@ -545,7 +542,7 @@ fn generate() -> String {
                 }
                 Quirk::Skill(sk) => extra = sk,
             }
-            let pen = if force_unpen || stackable(modified) || (e.id == bastion && HULL_RESONANCES.contains(&modified)) { "false" } else { "p" };
+            let pen = if force_unpen || stackable(modified) { "false" } else { "p" };
             let skill = if extra == 0 && (func == 3 || func == 4) {
                 need_self_skill = true;
                 "st".to_string()
