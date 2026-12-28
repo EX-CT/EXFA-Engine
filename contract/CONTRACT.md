@@ -66,7 +66,7 @@ Library (Rust): `eve_dogma::calc(&Dataset, &FitRequest) -> serde_json::Value`, `
   }],
   "overrides": [{"type_id": 587, "attribute_id": 37, "value": 400}],
   "options": {
-    "factor_reload": false, "default_spool": null, "rah": "adapt",   // "disable" = unadapted RAH
+    "factor_reload": false, "default_spool": null, "rah": "adapt",   // "disable" = unadapted reactive hardeners (armor and shield)
     "nos_no_target_cap": false, "include_attributes": null,          // "all" or comma list of attribute names
     "sources": false, "validate": true,
     "cap_sim": {"reload": false, "stagger": false, "max_time_s": null}
@@ -126,8 +126,8 @@ true** either way (violations are reported unless `validate: false` is given).
 - Environment beacons in `environment.effect_type_ids` whose type carries an abyssal weather (`weather_*`) or AoE
   cloud (`aoe_beacon_*`) effect are candidates too: their `warfareBuff1/2ID` / `Value` join the same per-id
   strongest-|value| pool (the dataset lists them in `environment.effect_beacons[*].dbuffs`). As in Pyfa, buffs
-  79, 90, 93–99 also apply to drones that require the Drones skill, and the weather resistance / HP / velocity buffs
-  (90, 93–96, 98, 99) are not stacking-penalised.
+  79, 90, 93–99 also apply to drones that require the Drones skill, and the weather resistance / HP buffs
+  (90, 93–96, 99) are not stacking-penalised. The darkness velocity buff (98) is penalised (since 2026-12-27).
 
 **Environment system effects without modifiers** (revision 1.4.3): incursion beacons (`OffensiveDefensiveReduction`:
 Sansha / Drifter incursion system effects) apply, unpenalised, `systemEffectDamageReduction` (PostPercent) to missile
@@ -151,8 +151,13 @@ key is optional and may be omitted when it is 0; the scorer reads an absent `pur
 
 **Overheat order** (revision 1.4.4): Pyfa applies effects module by module in `modules[]` order, so an overheat
 effect reads its module's `overload*` attribute (e.g. `overloadHardeningBonus`) before modules listed later in the
-list have applied their modifiers. Example: a Tengu with its Defensive subsystem listed after an overheated shield
-hardener gets the hardener's base overload bonus; with the subsystem listed first it gets the boosted one.
+list have applied their modifiers. Rigs and subsystems are processed before all other modules (since 2026-12-27, Pyfa
+2.70), so an overheated shield hardener on a Tengu gets the bonus boosted by the Defensive subsystem wherever the
+subsystem is listed.
+
+**Reactive hardeners**: Reactive Armor Hardeners (`adaptiveArmorHardener`) and Reactive Shield Hardeners
+(`adaptiveShieldHardener`, since 2026-12-27) adapt to `damage_pattern`; the average of the cycle loop is applied to the
+armor / shield resonances. `options.rah: "disable"` applies the unadapted values for both.
 
 **Module state correction** (revision 1.4.5, bench 1.10.0; coordinator ruling 2026-10-03 11:19 CST, reverses the
 earlier "unusable state keeps requested value" ruling; principle: align with Pyfa). For each entry of `modules[]`:
@@ -435,3 +440,7 @@ case's `_fields` param lists the fields it scores).
   `scenario_results[]` for fixed-target effective damage; scenario failures are isolated per result.
 - 2026-11-08: the `exfa/compute@1` envelope, the `compute` RPC method and the `exfa compute` CLI command are
   removed (they only added shorthand defaults, now the caller's job). `select` and item `id`s are unchanged.
+- 2026-12-27 (SDE 3857798, Pyfa 2.71.0): no request/response field changes. Reactive Shield Hardeners adapt like the armor
+  ones. Four rules follow the SDE stackable flags, as Pyfa now does: Bastion hull resistances are stacking-penalised, cloak
+  and Warp Core Stabilizer scan resolution share a penalty group, the darkness velocity buff is penalised, and rigs /
+  subsystems are processed before other modules for the overheat order.
